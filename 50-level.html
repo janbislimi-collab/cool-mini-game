@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="sq">
+<head>
+    <meta charset="UTF-8">
+    <title>Platformer - 50 Nivele</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/p5.js/1.4.0/p5.js"></script>
+    <style>
+        body { margin: 0; background: #1a1a1a; display: flex; justify-content: center; align-items: center; height: 100vh; overflow: hidden; }
+        canvas { border: 4px solid #444; box-shadow: 0 0 30px rgba(0,0,0,0.5); }
+    </style>
+</head>
+<body>
+
+<script>
+let player;
+let platforms = [];
+let keys = [];
+let door;
+let gravity = 0.6;
+let currentLevel = 1;
+const maxLevels = 50;
+
+function setup() {
+  createCanvas(800, 500);
+  generateLevel(currentLevel);
+}
+
+function generateLevel(level) {
+  // Reset lojtarin
+  player = {
+    x: 50, y: 400, w: 25, h: 25,
+    vx: 0, vy: 0,
+    speed: 5, jump: -11,
+    grounded: false
+  };
+
+  platforms = [];
+  keys = [];
+  
+  // Platforma e startit
+  platforms.push({x: 0, y: 450, w: 150, h: 50});
+
+  // Gjenerimi i platformave procedurale
+  let lastX = 150;
+  let lastY = 450;
+  
+  // Sa më lart niveli, aq më shumë platforma
+  let numPlatforms = 6 + floor(level / 5); 
+
+  for (let i = 0; i < numPlatforms; i++) {
+    let nw = random(80, 150) - (level); // Platformat zvogëlohen çdo nivel
+    let nx = lastX + random(50, 150);
+    let ny = lastY + random(-80, 80);
+    
+    // Sigurohemi që nuk dalin jashtë ekranit
+    ny = constrain(ny, 100, 450);
+    if (nx > width - 100) nx = random(50, width - 150);
+
+    platforms.push({x: nx, y: ny, w: max(40, nw), h: 15});
+    
+    // Shto një çelës mbi platformë
+    keys.push({x: nx + nw/2, y: ny - 20, collected: false});
+    
+    lastX = nx;
+    lastY = ny;
+  }
+
+  // Dera vendoset në platformën e fundit
+  door = {
+    x: lastX + 20, 
+    y: lastY - 45, 
+    w: 35, h: 45, 
+    locked: true
+  };
+}
+
+function draw() {
+  // Ngjyra e qiellit ndryshon çdo 10 nivele
+  let r = map(currentLevel, 1, 50, 100, 20);
+  let g = map(currentLevel, 1, 50, 150, 20);
+  let b = map(currentLevel, 1, 50, 255, 50);
+  background(r, g, b);
+
+  // 1. Fizika
+  player.vy += gravity;
+  player.y += player.vy;
+  player.x += player.vx;
+
+  // Lëvizja
+  player.vx = 0;
+  if (keyIsDown(LEFT_ARROW) || keyIsDown(65)) player.vx = -player.speed;
+  if (keyIsDown(RIGHT_ARROW) || keyIsDown(68)) player.vx = player.speed;
+
+  // 2. Vizato Platformat & Kontrollo përplasjen
+  player.grounded = false;
+  fill(60, 40, 20);
+  noStroke();
+  for (let p of platforms) {
+    rect(p.x, p.y, p.w, p.h);
+    if (player.x + player.w > p.x && player.x < p.x + p.w &&
+        player.y + player.h > p.y && player.y + player.h < p.y + p.h + player.vy) {
+      player.y = p.y - player.h;
+      player.vy = 0;
+      player.grounded = true;
+    }
+  }
+
+  // 3. Çelësat
+  let collectedCount = 0;
+  for (let k of keys) {
+    if (!k.collected) {
+      fill(255, 255, 0);
+      ellipse(k.x, k.y, 12, 12);
+      if (dist(player.x + 12, player.y + 12, k.x, k.y) < 25) {
+        k.collected = true;
+      }
+    } else {
+      collectedCount++;
+    }
+  }
+
+  // 4. Dera
+  if (collectedCount === keys.length) door.locked = false;
+  
+  if (door.locked) fill(100, 0, 0);
+  else fill(0, 255, 0);
+  rect(door.x, door.y, door.w, door.h);
+
+  // 5. Kalimi i Nivelit
+  if (!door.locked && dist(player.x, player.y, door.x, door.y) < 40) {
+    currentLevel++;
+    if (currentLevel <= maxLevels) {
+      generateLevel(currentLevel);
+    } else {
+      victory();
+    }
+  }
+
+  // Nëse bie poshtë, restart niveli
+  if (player.y > height) generateLevel(currentLevel);
+
+  // Lojtari
+  fill(255);
+  rect(player.x, player.y, player.w, player.h, 4);
+
+  // UI
+  fill(255);
+  textSize(22);
+  textAlign(LEFT);
+  text("NIVELI: " + currentLevel + " / 50", 20, 40);
+  textSize(14);
+  text("Çelësat: " + collectedCount + " / " + keys.length, 20, 65);
+}
+
+function keyPressed() {
+  if ((keyCode === UP_ARROW || key === 'w') && player.grounded) {
+    player.vy = player.jump;
+  }
+}
+
+function victory() {
+  background(0);
+  fill(255, 215, 0);
+  textAlign(CENTER);
+  textSize(50);
+  text("LEGJENDË!", width/2, height/2);
+  textSize(20);
+  text("I kalove të 50 nivelet!", width/2, height/2 + 50);
+  noLoop();
+}
+</script>
+
+</body>
+</html>
